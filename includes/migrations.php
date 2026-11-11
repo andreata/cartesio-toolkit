@@ -167,7 +167,7 @@ final class CARTESIO_CLI_Command {
 			return;
 		}
 
-		WP_CLI::log( sprintf( '%d migration da applicare su %s.', count( $queue ), WP_ENV ) );
+		WP_CLI::log( sprintf( '%d migration da applicare su %s.', count( $queue ), defined( 'WP_ENV' ) ? WP_ENV : 'production' ) );
 
 		foreach ( $queue as $id => $file ) {
 			if ( $pretend ) {
