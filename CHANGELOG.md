@@ -3,6 +3,21 @@
 Formato [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 [semantico](https://semver.org/lang/it/).
 
+## [1.1.1] — 2026-12-02
+
+### Corretto
+
+- **`analytics`: Global Privacy Control e Do Not Track valgono anche per gli
+  eventi registrati dal server** (moduli, carrello, acquisto). Prima li
+  rispettava solo lo script nel browser, mentre l'informativa dice «non
+  misuriamo nulla». Ora `cartesio_analytics_record()` scarta ogni evento di una
+  richiesta con `Sec-GPC: 1` o `DNT: 1`.
+- **`analytics`: percorso giusto per i moduli inviati ad `admin-post.php`.**
+  Finivano come `/wp/wp-admin/admin-post.php`; ora prendono la pagina di
+  provenienza, come le chiamate AJAX e REST.
+
+Segnalati dalla prova su C.A.R.E.
+
 ## [1.1.0] — 2026-12-02
 
 ### Aggiunto
