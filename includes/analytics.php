@@ -85,8 +85,10 @@ function cartesio_analytics_contact_types() {
  * eventi registrati dal server più tardi (carrello, acquisto, moduli).
  */
 $GLOBALS['cartesio_analytics_client'] = array(
-	'ua' => isset( $_SERVER['HTTP_USER_AGENT'] ) ? substr( (string) $_SERVER['HTTP_USER_AGENT'], 0, 512 ) : '', // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- usato solo dentro un hash e per riconoscere i robot.
-	'ip' => cartesio_analytics_client_ip(),
+	'ua'      => isset( $_SERVER['HTTP_USER_AGENT'] ) ? substr( (string) $_SERVER['HTTP_USER_AGENT'], 0, 512 ) : '', // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- usato solo dentro un hash e per riconoscere i robot.
+	'ip'      => cartesio_analytics_client_ip(),
+	// Global Privacy Control o Do Not Track: niente misura, né dallo script né dal server.
+	'rifiuta' => '1' === ( $_SERVER['HTTP_SEC_GPC'] ?? '' ) || '1' === ( $_SERVER['HTTP_DNT'] ?? '' ),
 );
 
 /**
@@ -379,7 +381,7 @@ function cartesio_analytics_record( array $evento ) {
 
 	$client = $GLOBALS['cartesio_analytics_client'];
 
-	if ( cartesio_analytics_is_bot( $client['ua'] ) ) {
+	if ( $client['rifiuta'] || cartesio_analytics_is_bot( $client['ua'] ) ) {
 		return false;
 	}
 
@@ -490,15 +492,16 @@ function cartesio_analytics_counts_current_user() {
 /**
  * Percorso della pagina da cui parte la richiesta.
  *
- * Nelle chiamate AJAX e REST (aggiunta al carrello, invio di un modulo) la
- * pagina vera è quella di provenienza, non l'indirizzo dell'API.
+ * Nelle chiamate AJAX, REST e admin-post.php (aggiunta al carrello, invio di
+ * un modulo) la pagina vera è quella di provenienza, non l'indirizzo dell'API.
  *
  * @return string
  */
 function cartesio_analytics_request_path() {
 	$uri = isset( $_SERVER['REQUEST_URI'] ) ? (string) wp_unslash( $_SERVER['REQUEST_URI'] ) : '/'; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- pulito da cartesio_analytics_clean_path.
 
-	$api = wp_doing_ajax()
+	$api = is_admin()
+		|| wp_doing_ajax()
 		|| ( defined( 'REST_REQUEST' ) && REST_REQUEST )
 		|| isset( $_GET['wc-ajax'] ) // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		|| str_contains( $uri, '/' . rest_get_url_prefix() . '/' );
