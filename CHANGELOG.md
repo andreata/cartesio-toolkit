@@ -3,6 +3,33 @@
 Formato [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 [semantico](https://semver.org/lang/it/).
 
+## [1.1.0] — 2026-12-02
+
+### Aggiunto
+
+- **Modulo `analytics`: statistiche del sito senza servizi esterni**, attivo di
+  base. Conta visitatori, pagine viste, provenienza (motori di ricerca, social,
+  assistenti AI, email, link, campagne UTM, Google Ads) e azioni: clic su
+  telefono, email, WhatsApp e mappa, moduli inviati (CF7, Gravity Forms e
+  WPForms dal server), download, link verso altri siti, ricerche nel sito,
+  pagine non trovate, e per WooCommerce prodotto visto, carrello, cassa e
+  acquisto (contato una volta sola, dal server). Niente cookie, nessun IP
+  salvato: codice anonimo del visitatore con un sale che cambia ogni giorno.
+  Rispetta Global Privacy Control e Do Not Track; non conta robot e chi lavora
+  sul sito.
+- Pagina **Statistiche** nel pannello, riquadro nella bacheca, endpoint
+  `GET /wp-json/cartesio/v1/statistiche` (chiave `CARTESIO_ANALYTICS_TOKEN`),
+  comandi `wp cartesio statistiche` e `wp cartesio statistiche-manutenzione`.
+- Testo suggerito per l'informativa in Impostazioni › Privacy.
+
+### Da fare sui progetti
+
+- Dopo `composer update cartesio/toolkit`: aggiungere all'informativa il
+  paragrafo «Statistiche del sito» (Impostazioni › Privacy › guida).
+- Per i report Cartesio: `CARTESIO_ANALYTICS_TOKEN` nel `.env` di produzione
+  (almeno 24 caratteri casuali).
+- Per non usarlo: togliere `analytics` da `CARTESIO_TOOLKIT_MODULES`.
+
 ## [1.0.1] — 2026-08-13
 
 ### Corretto

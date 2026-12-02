@@ -2,8 +2,8 @@
 /**
  * Plugin Name: Cartesio Toolkit
  * Plugin URI:  https://github.com/andreata/cartesio-toolkit
- * Description: Infrastruttura condivisa dei progetti Cartesio: migrazioni versionate, guardrail sugli ambienti, separazione fra editing di contenuti e di struttura.
- * Version:     1.0.1
+ * Description: Infrastruttura condivisa dei progetti Cartesio: migrazioni versionate, guardrail sugli ambienti, separazione fra editing di contenuti e di struttura, statistiche senza cookie.
+ * Version:     1.1.0
  * Author:      Cartesio
  * License:     Proprietary
  * Text Domain: cartesio
@@ -17,7 +17,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'CARTESIO_TOOLKIT_VERSION', '1.0.1' );
+define( 'CARTESIO_TOOLKIT_VERSION', '1.1.0' );
 define( 'CARTESIO_TOOLKIT_DIR', __DIR__ );
 
 /**
@@ -31,7 +31,7 @@ define( 'CARTESIO_TOOLKIT_DIR', __DIR__ );
  * @return array
  */
 function cartesio_toolkit_modules() {
-	$default = array( 'migrations', 'env-guard', 'editor-lock' );
+	$default = array( 'migrations', 'env-guard', 'editor-lock', 'analytics' );
 
 	$modules = defined( 'CARTESIO_TOOLKIT_MODULES' ) ? (array) CARTESIO_TOOLKIT_MODULES : $default;
 

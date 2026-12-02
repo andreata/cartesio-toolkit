@@ -14,6 +14,7 @@ un WordPress gestito da Composer.
 | `migrations` | Migrazioni versionate del database, comandi WP-CLI `wp cartesio …` |
 | `env-guard` | Neutralizza gli ambienti non-production: email, webhook, gateway |
 | `editor-lock` | Separa l'editing di contenuti da quello di struttura |
+| `analytics` | Statistiche del sito senza cookie e senza servizi esterni |
 
 ## Installazione
 
@@ -48,6 +49,9 @@ wp cartesio drift                   # override finiti nel DB invece che nei file
 wp cartesio drift --reset           # li elimina, ripristinando i file del tema
 wp cartesio drift --porcelain       # exit 1 se c'è drift (per CI e deploy)
 wp cartesio drift --include-menus   # conta anche i menu (di default sono contenuto)
+wp cartesio statistiche             # statistiche degli ultimi 30 giorni
+wp cartesio statistiche --giorni=7 --format=json
+wp cartesio statistiche-manutenzione # riassume i giorni finiti, pulisce il dettaglio vecchio
 ```
 
 ## Configurazione
@@ -105,6 +109,73 @@ le email possono comunque partire. Vuoto significa che non parte niente.
 
 **Action Scheduler.** `CARTESIO_DISABLE_SCHEDULER=1` nel `.env` mette in pausa il
 cron di WooCommerce su staging.
+
+## Statistiche (`analytics`)
+
+Il cliente trova **Statistiche** nel menu del pannello e un riquadro con gli
+ultimi 7 giorni nella bacheca. I dati restano nel database del sito
+(`wp_cartesio_stat_eventi` per il dettaglio, `wp_cartesio_stat_giorni` per i
+totali giornalieri).
+
+**Privacy.** Niente cookie, nessun indirizzo IP salvato, nessun servizio
+esterno. Il visitatore è un codice anonimo calcolato con un sale che cambia
+ogni giorno e poi viene buttato: i visitatori si contano giorno per giorno, chi
+torna il giorno dopo è un visitatore nuovo. Con Global Privacy Control o Do Not
+Track non si misura niente. Sono le statistiche che il Garante (linee guida
+cookie, 10 giugno 2021) tratta come tecniche: niente consenso, ma vanno citate
+nell'informativa. WordPress propone il testo in Impostazioni › Privacy.
+
+**Cosa conta da solo.**
+
+| Evento | Quando |
+|---|---|
+| `pagina` | ogni pagina vista; la prima del giorno porta provenienza e campagna |
+| `telefono`, `email`, `whatsapp`, `mappa` | clic sui link `tel:`, `mailto:`, wa.me, Google Maps |
+| `modulo` | invio riuscito di CF7, Gravity Forms, WPForms (dal server); invio di altri form POST (dallo script) |
+| `download` | clic su PDF, documenti, archivi |
+| `uscita` | clic verso altri siti |
+| `ricerca`, `404` | ricerca nel sito (senza email o numeri lunghi), pagina non trovata |
+| `prodotto`, `carrello`, `cassa`, `acquisto` | WooCommerce; l'acquisto è contato dal server, una volta per ordine, sulla pagina di ringraziamento |
+
+Ogni evento eredita la provenienza della prima pagina vista quel giorno: la
+pagina mostra «Contatti per provenienza».
+
+**Eventi propri.** Su un elemento qualsiasi:
+
+```html
+<a href="/preventivo/" data-cartesio-evento="preventivo" data-cartesio-dettaglio="hero">Chiedi un preventivo</a>
+```
+
+Dal server, nei moduli fatti a mano (conta solo gli invii riusciti):
+
+```php
+cartesio_analytics_track( 'modulo', 'Iscriviti' );
+```
+
+e al `<form>` si aggiunge `data-cartesio-no`, altrimenti lo script conta anche l'invio.
+
+**Per i report Cartesio.** Con `CARTESIO_ANALYTICS_TOKEN` nel `.env` (almeno 24
+caratteri):
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" "https://sito.it/wp-json/cartesio/v1/statistiche?dal=2026-11-01&al=2026-11-30&limite=100"
+```
+
+Se l'hosting toglie l'intestazione `Authorization`, usare `X-Cartesio-Token: $TOKEN`.
+
+**Configurazione.** `CARTESIO_ANALYTICS_RETENTION` (giorni di dettaglio, default
+90, minimo 7). Filtri: `cartesio_analytics_capability` (chi vede le statistiche,
+default `edit_pages`), `cartesio_analytics_exclude_capability` (chi non viene
+contato, default `edit_posts`), `cartesio_analytics_contact_types`,
+`cartesio_analytics_sources`, `cartesio_analytics_page_events`,
+`cartesio_analytics_should_print`, `cartesio_analytics_record`.
+
+**Come funziona.** Uno script in linea di circa 2 KB manda gli eventi con
+`sendBeacon` a `/?cartesio_m=1`. La richiesta si chiude mentre si caricano i
+mu-plugin, prima di plugin, tema e query: costa poco anche sugli hosting
+piccoli e passa sotto la cache di pagina (è un POST). Ogni notte i giorni
+finiti vengono riassunti e il dettaglio oltre la conservazione cancellato; se
+il cron non gira, il riassunto parte quando si aprono le statistiche.
 
 ## Versionamento
 
