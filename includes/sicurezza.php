@@ -1055,8 +1055,8 @@ final class Cartesio_Scudo {
 			return;
 		}
 
-		// Un indirizzo che martella non riempie il registro.
-		if ( self::conta( 'e' ) > 40 ) {
+		// Un indirizzo che martella non riempie il registro, e nemmeno tanti indirizzi insieme.
+		if ( self::conta( 'e' ) > 40 || self::conta( 'e', '(tutti)' ) > 1500 ) {
 			return;
 		}
 

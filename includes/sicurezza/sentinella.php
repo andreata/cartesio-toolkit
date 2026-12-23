@@ -392,6 +392,29 @@ function cartesio_sicurezza_controlla() {
 		$voce( 'https', 'giallo', 'Il sito non usa https.' );
 	}
 
+	// Aggiornamenti: una versione di correzione di WordPress va messa presto, le altre sono solo una nota.
+	$nucleo  = get_site_transient( 'update_core' );
+	$attuale = get_bloginfo( 'version' );
+	$ramo    = implode( '.', array_slice( explode( '.', $attuale ), 0, 2 ) );
+	$offerte = array();
+
+	foreach ( is_object( $nucleo ) && ! empty( $nucleo->updates ) ? (array) $nucleo->updates : array() as $u ) {
+		$v = isset( $u->version ) ? (string) $u->version : ( isset( $u->current ) ? (string) $u->current : '' );
+
+		if ( '' !== $v && version_compare( $v, $attuale, '>' ) ) {
+			$offerte[ $v ] = 0 === strpos( $v . '.', $ramo . '.' );
+		}
+	}
+
+	$plugin   = get_site_transient( 'update_plugins' );
+	$n_plugin = is_object( $plugin ) && ! empty( $plugin->response ) ? count( (array) $plugin->response ) : 0;
+
+	if ( in_array( true, $offerte, true ) ) {
+		$voce( 'aggiornamenti', 'giallo', sprintf( 'WordPress %s: c\'è una versione di correzione (%s). Plugin da aggiornare: %d.', $attuale, implode( ', ', array_keys( array_filter( $offerte ) ) ), $n_plugin ) );
+	} elseif ( $offerte || $n_plugin ) {
+		$voce( 'aggiornamenti', 'nota', sprintf( 'WordPress %s%s. Plugin da aggiornare: %d.', $attuale, $offerte ? ' (disponibile ' . implode( ', ', array_keys( $offerte ) ) . ')' : '', $n_plugin ) );
+	}
+
 	// Scudo.
 	if ( $cfg['spento'] ) {
 		$voce( 'scudo', 'giallo', 'Lo scudo è spento (CARTESIO_SICUREZZA_OFF).' );
