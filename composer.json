@@ -2,7 +2,7 @@
   "name": "cartesio/toolkit",
   "type": "wordpress-muplugin",
   "license": "proprietary",
-  "description": "Infrastruttura condivisa dei progetti WordPress Cartesio: migrazioni versionate del database, guardrail sugli ambienti non-production, separazione fra editing di contenuti e di struttura.",
+  "description": "Infrastruttura condivisa dei progetti WordPress Cartesio: migrazioni versionate del database, guardrail sugli ambienti non-production, separazione fra editing di contenuti e di struttura, statistiche senza cookie, sicurezza.",
   "keywords": ["wordpress", "bedrock", "migrations", "woocommerce"],
   "authors": [
     { "name": "Cartesio" }
