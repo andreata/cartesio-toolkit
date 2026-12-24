@@ -3,6 +3,35 @@
 Formato [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 [semantico](https://semver.org/lang/it/).
 
+## [1.2.0] — 2026-12-23
+
+### Aggiunto
+
+- **Modulo `sicurezza`, attivo di base**: ogni sito Cartesio si protegge da
+  solo, senza plugin e senza servizi esterni.
+  - *Scudo*: esamina ogni richiesta prima di WordPress e ferma sonde,
+    caricamento di PHP, lettura di file del server, elenco degli utenti,
+    XML-RPC, tentativi sul database; dopo 5 password sbagliate l'indirizzo non
+    prova più per un'ora, dopo 4 sonde è fermo 24 ore. Dati nel database.
+  - *Blindatura*: impostazioni di WordPress più strette e intestazioni di
+    sicurezza; a comando, PHP non eseguibile tra i file caricati.
+  - *Sentinella*: controllo quotidiano di amministratori, codice e file
+    caricati, con semaforo; l'impronta del codice si prende da sola a ogni
+    deploy (`wp cartesio migrate`).
+  - *Rapporto*: Strumenti › Sicurezza, `wp cartesio sicurezza …`, REST con
+    chiave `CARTESIO_SICUREZZA_TOKEN`.
+
+### Da sapere prima di aggiornare un sito
+
+- XML-RPC viene chiuso: se il sito lo usa (app di WordPress, Jetpack),
+  `CARTESIO_SICUREZZA_XMLRPC=1` nel `.env`.
+- Sito dietro un proxy (Cloudflare è già riconosciuto): dichiararlo con
+  `CARTESIO_SICUREZZA_PROXY`, altrimenti lo scudo ferma le richieste di attacco
+  ma non ferma mai un indirizzo.
+- Per partire con prudenza su un negozio: `CARTESIO_SICUREZZA_MODO=osserva`
+  per qualche giorno, poi si guarda il registro e si toglie.
+- Le regole sono quelle già in uso sui siti seguiti dal centro (Kraken 1.1).
+
 ## [1.1.1] — 2026-12-02
 
 ### Corretto

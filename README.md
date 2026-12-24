@@ -15,6 +15,7 @@ un WordPress gestito da Composer.
 | `env-guard` | Neutralizza gli ambienti non-production: email, webhook, gateway |
 | `editor-lock` | Separa l'editing di contenuti da quello di struttura |
 | `analytics` | Statistiche del sito senza cookie e senza servizi esterni |
+| `sicurezza` | Scudo sulle richieste, blindatura di WordPress, sentinella quotidiana |
 
 ## Installazione
 
@@ -52,6 +53,8 @@ wp cartesio drift --include-menus   # conta anche i menu (di default sono conten
 wp cartesio statistiche             # statistiche degli ultimi 30 giorni
 wp cartesio statistiche --giorni=7 --format=json
 wp cartesio statistiche-manutenzione # riassume i giorni finiti, pulisce il dettaglio vecchio
+wp cartesio sicurezza stato          # scudo, semaforo della sentinella, amministratori
+wp cartesio sicurezza controlla      # lancia adesso la sentinella (altri comandi più sotto)
 ```
 
 ## Configurazione
@@ -176,6 +179,98 @@ mu-plugin, prima di plugin, tema e query: costa poco anche sugli hosting
 piccoli e passa sotto la cache di pagina (è un POST). Ogni notte i giorni
 finiti vengono riassunti e il dettaglio oltre la conservazione cancellato; se
 il cron non gira, il riassunto parte quando si aprono le statistiche.
+
+## Sicurezza (`sicurezza`)
+
+Ogni sito Cartesio si protegge da solo: niente plugin di sicurezza, niente
+servizi esterni. Il modulo è attivo di base e fa quattro cose.
+
+**Scudo.** Esamina ogni richiesta al caricamento dei mu-plugin, prima di
+WordPress e dei plugin. Le regole che fermano (risposta 403 con un codice tipo
+`S-sonda-231405`, che ritrova la riga nel registro):
+
+| Regola | Cosa ferma |
+|---|---|
+| `sonda` | Nomi noti di porte nascoste, `.env`, `.git`, copie di `wp-config`, PHP tra i file caricati |
+| `carica` | Caricamento di file PHP da chi non è amministratore |
+| `percorso` | Tentativi di leggere file del server (`../../`, `/etc/passwd`, `php://`) |
+| `utenti` | Elenco degli utenti (`?author=1`, `/wp/v2/users`) da chi non è entrato |
+| `xmlrpc` | Tutto XML-RPC (si riapre con `CARTESIO_SICUREZZA_XMLRPC=1`) |
+| `sql` | Tentativi sul database negli indirizzi |
+| `accesso` | 5 password sbagliate in 10 minuti: quell'indirizzo non prova più per un'ora, il resto del sito gli resta visibile |
+| `lista` | 4 sonde in 10 minuti: l'indirizzo è fermo 24 ore su tutto il sito |
+
+Altre regole (`codice`, `oggetti`, `fantasma` e le varianti `-post` sui dati
+inviati) scrivono soltanto nel registro: servono a capire, non fermano nessuno.
+Redattori e amministratori collegati non sono toccati dalle regole sui
+contenuti. Un indirizzo non viene mai fermato se il sito è dietro un proxy che
+il modulo non conosce: in quel caso va dichiarato (`CARTESIO_SICUREZZA_PROXY`).
+Registro, conteggi e indirizzi fermi stanno nel database (tabelle
+`wp_cartesio_scudo_*`), quindi sopravvivono ai deploy.
+
+**Blindatura.** Niente modifica dei file dal pannello, niente versione di
+WordPress in pagina, XML-RPC e pingback chiusi, utenti non leggibili da REST e
+mappa del sito, errore di accesso che non dice se il nome utente esiste, chi si
+registra non può nascere amministratore, intestazioni di sicurezza
+(`nosniff`, `Referrer-Policy`, `X-Frame-Options`, HSTS). In più, a comando,
+`wp cartesio sicurezza blinda`: PHP non eseguibile tra i file caricati.
+
+**Sentinella.** Ogni notte confronta il sito con l'ultimo stato buono e dà un
+semaforo: amministratori nuovi o con l'email cambiata, file di codice
+modificati, comparsi o spariti (PHP, `.htaccess`, `.user.ini`), PHP tra i file
+caricati, impostazioni pericolose. Lo stato buono del codice è l'impronta presa
+a ogni deploy: la prende da solo `wp cartesio migrate`, che `deploy.sh` lancia
+sempre. Sui siti senza deploy si riprende dopo ogni aggiornamento dal pannello.
+
+**Rapporto.** Strumenti › Sicurezza nel pannello (solo amministratori), i
+comandi qui sotto e la REST per chi tiene d'occhio più siti:
+
+```
+GET /wp-json/cartesio/v1/sicurezza?eventi=100&dopo=<id>&controlla=1
+X-Cartesio-Token: <CARTESIO_SICUREZZA_TOKEN>
+```
+
+```bash
+wp cartesio sicurezza stato              # scudo, semaforo, amministratori
+wp cartesio sicurezza controlla          # lancia adesso la sentinella
+wp cartesio sicurezza conferma           # il cambiamento segnalato è voluto: nuovo riferimento
+wp cartesio sicurezza eventi --n=50      # registro dello scudo (--regola=sonda)
+wp cartesio sicurezza fermi              # indirizzi fermi
+wp cartesio sicurezza sblocca <ip>
+wp cartesio sicurezza ferma <ip> --ore=48
+wp cartesio sicurezza blinda             # PHP non eseguibile tra i file caricati
+```
+
+**Configurazione.** Nel `.env`:
+
+| Variabile | Effetto |
+|---|---|
+| `CARTESIO_SICUREZZA_OFF=1` | Spegne lo scudo (emergenza). Blindatura e sentinella restano |
+| `CARTESIO_SICUREZZA_MODO=osserva` | Lo scudo registra ma non ferma nessuno |
+| `CARTESIO_SICUREZZA_OSSERVA=sql,utenti` | Queste regole registrano soltanto |
+| `CARTESIO_SICUREZZA_FIDATI=1.2.3.4` | Indirizzi mai controllati |
+| `CARTESIO_SICUREZZA_PROXY=10.0.0.0/8` | Proxy davanti al sito: l'indirizzo vero si legge da `X-Forwarded-For` |
+| `CARTESIO_SICUREZZA_XMLRPC=1` | XML-RPC serve: si fermano solo i metodi di attacco |
+| `CARTESIO_SICUREZZA_EMAIL=…` | A chi scrivere quando la sentinella trova qualcosa di rosso |
+| `CARTESIO_SICUREZZA_TOKEN=…` | Chiave (almeno 24 caratteri) per leggere il rapporto via REST |
+
+Oppure tutto insieme in `config/application.php`:
+
+```php
+Config::define( 'CARTESIO_SICUREZZA', array( 'soglia_accessi' => 8, 'due_passaggi' => 1 ) );
+```
+
+`due_passaggi` rende obbligatorio il codice via email per gli amministratori
+che non hanno scelto un metodo loro: funziona dove è installato il plugin
+Two-Factor, ed è spento di base.
+
+**Chi resta chiuso fuori.** `wp cartesio sicurezza sblocca <ip>`, oppure
+`CARTESIO_SICUREZZA_OFF=1` nel `.env`.
+
+**Limiti.** Lo scudo lavora dentro WordPress: non vede i file statici né i file
+PHP che esistono davvero e vengono eseguiti senza passare da WordPress (per
+questo c'è `blinda`). La sentinella guarda il codice, non i file JavaScript.
+Non sostituisce il firewall dell'hosting né le copie.
 
 ## Versionamento
 
